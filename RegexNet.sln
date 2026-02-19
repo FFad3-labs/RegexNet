@@ -1,0 +1,45 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{B197FA96-B4D1-4A35-B367-169078BD21FB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RegexNet.Core", "src\RegexNet.Core\RegexNet.Core.csproj", "{687F7DC2-D4AF-4102-94AC-AE7255937C95}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "samples", "samples", "{3D287B6E-FE57-4875-ACC1-835E3B6A783A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RegexNet.Cli", "samples\RegexNet.Cli\RegexNet.Cli.csproj", "{59EEF9CD-D185-4937-B89C-D1BFCA7FB99F}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{A2E44511-A29E-4A6C-BC21-45776A1979B3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RegexNet.Tests", "tests\RegexNet.Tests\RegexNet.Tests.csproj", "{85289C0E-86FE-4C5B-9B69-E500414B0756}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{687F7DC2-D4AF-4102-94AC-AE7255937C95}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{687F7DC2-D4AF-4102-94AC-AE7255937C95}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{687F7DC2-D4AF-4102-94AC-AE7255937C95}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{687F7DC2-D4AF-4102-94AC-AE7255937C95}.Release|Any CPU.Build.0 = Release|Any CPU
+		{59EEF9CD-D185-4937-B89C-D1BFCA7FB99F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{59EEF9CD-D185-4937-B89C-D1BFCA7FB99F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{59EEF9CD-D185-4937-B89C-D1BFCA7FB99F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{59EEF9CD-D185-4937-B89C-D1BFCA7FB99F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{85289C0E-86FE-4C5B-9B69-E500414B0756}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{85289C0E-86FE-4C5B-9B69-E500414B0756}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{85289C0E-86FE-4C5B-9B69-E500414B0756}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{85289C0E-86FE-4C5B-9B69-E500414B0756}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{687F7DC2-D4AF-4102-94AC-AE7255937C95} = {B197FA96-B4D1-4A35-B367-169078BD21FB}
+		{59EEF9CD-D185-4937-B89C-D1BFCA7FB99F} = {3D287B6E-FE57-4875-ACC1-835E3B6A783A}
+		{85289C0E-86FE-4C5B-9B69-E500414B0756} = {A2E44511-A29E-4A6C-BC21-45776A1979B3}
+	EndGlobalSection
+EndGlobal
