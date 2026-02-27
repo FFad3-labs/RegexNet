@@ -40,11 +40,11 @@ public class Lexer(string pattern)
 
         token = c switch
         {
-            '+' => new Token(TokenType.Plus, start, 1),
-            '?' => new Token(TokenType.QuestionMark, start, 1),
-            '|' => new Token(TokenType.Alter, start, 1),
-            '.' => new Token(TokenType.Dot, start, 1),
-            '*' => new Token(TokenType.Star, start, 1),
+            '+' => new Token(TokenType.Plus, Location.Create(start, 1)),
+            '?' => new Token(TokenType.QuestionMark, Location.Create(start, 1)),
+            '|' => new Token(TokenType.Alter, Location.Create(start, 1)),
+            '.' => new Token(TokenType.Dot, Location.Create(start, 1)),
+            '*' => new Token(TokenType.Star, Location.Create(start, 1)),
             _ => Token.Literal(start)
         };
 
