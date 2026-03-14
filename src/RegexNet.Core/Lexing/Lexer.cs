@@ -7,9 +7,7 @@ public class Lexer(string pattern)
     private readonly List<Token> _tokens = new();
 
     private bool IsAtEnd() => _pos >= _pattern.Length;
-    private char Current() => _pattern[_pos];
     private char Advance() => _pattern[_pos++];
-    private char Peek() => _pos + 1 >= _pattern.Length ? '\0' : _pattern[_pos + 1];
 
     public static IReadOnlyList<Token> Tokenize(string pattern)
     {
@@ -24,7 +22,7 @@ public class Lexer(string pattern)
         while (TryGetNextToken(out var token))
             _tokens.Add(token);
 
-        _tokens.Add(Token.EndOfFile(_pos));
+        _tokens.Add(Token.Eof(_pos));
     }
 
     private bool TryGetNextToken(out Token token)
@@ -40,12 +38,12 @@ public class Lexer(string pattern)
 
         token = c switch
         {
-            '+' => new Token(TokenType.Plus, Location.Create(start, 1)),
-            '?' => new Token(TokenType.QuestionMark, Location.Create(start, 1)),
-            '|' => new Token(TokenType.Alter, Location.Create(start, 1)),
-            '.' => new Token(TokenType.Dot, Location.Create(start, 1)),
-            '*' => new Token(TokenType.Star, Location.Create(start, 1)),
-            _ => Token.Literal(start)
+            '+' => Token.Plus(start),
+            '?' => Token.Question(start),
+            '|' => Token.Alt(start),
+            '.' => Token.Dot(start),
+            '*' => Token.Star(start),
+            _ => Token.Lit(start, c)
         };
 
         return true;

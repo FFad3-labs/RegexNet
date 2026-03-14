@@ -4,16 +4,17 @@ namespace RegexNet.Tests.Lexing;
 
 public class LexerTests
 {
-    public record LexerCase(string Pattern, TokenType Type, Location Location);
+    public record LexerCase(string Pattern, Token[] Tokens);
 
-    public static IEnumerable<object[]> Cases =>
+    public static TheoryData<LexerCase> Cases =>
     [
-        [new LexerCase("a", TokenType.Literal, Location.Create(0, 1))],
-        [new LexerCase("*", TokenType.Star, Location.Create(0, 1))],
-        [new LexerCase("+", TokenType.Plus, Location.Create(0, 1))],
-        [new LexerCase("|", TokenType.Alter, Location.Create(0, 1))],
-        [new LexerCase("?", TokenType.QuestionMark, Location.Create(0, 1))],
-        [new LexerCase(".", TokenType.Dot, Location.Create(0, 1))],
+        new("a", [Token.Lit(0, 'a'), Token.Eof(1)]),
+        new("*", [Token.Star(0), Token.Eof(1)]),
+        new("+", [Token.Plus(0), Token.Eof(1)]),
+        new("|", [Token.Alt(0), Token.Eof(1)]),
+        new("?", [Token.Question(0), Token.Eof(1)]),
+        new(".", [Token.Dot(0), Token.Eof(1)]),
+        new("", [Token.Eof(0)]),
     ];
 
     [Fact]
@@ -45,11 +46,9 @@ public class LexerTests
     {
         //Arrange
         //Act
-        var token = Lexer.Tokenize(@case.Pattern);
+        var tokens = Lexer.Tokenize(@case.Pattern);
         //Assert
-        Assert.Equal(@case.Type, token[0].Type);
-        Assert.Equal(@case.Location, token[0].Location);
-        Assert.Equal(TokenType.EndOfFile, token[1].Type);
-        Assert.Equal(@case.Pattern.Length, token[1].Location.Start);
+        Assert.Equal(@case.Tokens.Length,tokens.Count);
+        Assert.Equal(@case.Tokens, tokens);
     }
 }
