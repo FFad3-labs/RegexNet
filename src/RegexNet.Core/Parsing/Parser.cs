@@ -4,7 +4,6 @@ namespace RegexNet.Core.Parsing;
 
 public class Parser
 {
-    private readonly string _source;
     private readonly IReadOnlyList<Token> _tokens;
     private int _pos;
 
@@ -21,10 +20,9 @@ public class Parser
         return token;
     }
 
-    public Parser(string source, IReadOnlyList<Token> tokens)
+    public Parser(IReadOnlyList<Token> tokens)
     {
         _tokens = tokens;
-        _source = source;
     }
 
     public Node Parse()
@@ -47,7 +45,7 @@ public class Parser
             nodes.Add(ParseConcatenation());
         }
 
-        return nodes.Count == 1 ? nodes.Single() : Node.Alter(nodes);
+        return nodes.Count == 1 ? nodes.Single() : Node.Alter(nodes.ToArray());
     }
 
     private static readonly HashSet<TokenType> ConcatenationBlackList =
@@ -65,7 +63,7 @@ public class Parser
             nodes.Add(ParsePrimary());
         } while (!ConcatenationBlackList.Contains(Current().Type));
 
-        return nodes.Count == 1 ? nodes.Single() : Node.Concat(nodes);
+        return nodes.Count == 1 ? nodes.Single() : Node.Concat(nodes.ToArray());
     }
 
     private Node ParsePrimary()
@@ -85,8 +83,7 @@ public class Parser
     private LiteralNode ParseLiteral()
     {
         var token = Consume(TokenType.Literal);
-        var pos = token.Location.Start;
-        return Node.Lit(token.Location, _source[pos]);
+        return Node.Lit(token.Location, token.Value);
     }
 
     private DotNode ParseDot()
@@ -110,6 +107,9 @@ public class Parser
     private Node ParseStar(Node inner)
         => Node.Star(Consume(TokenType.Star).Location, inner);
 
-    public static Node Parse(string source)
-        => new Parser(source, Lexer.Tokenize(source)).Parse();
+    public static Node Parse(IReadOnlyList<Token> tokens)
+        => new Parser(tokens).Parse();
 }
+
+//TODO: 
+// Add NFA builder

@@ -6,8 +6,8 @@ public abstract record Node(Location Location)
 {
     public static Empty Empty(Location location) => new(location);
     public static LiteralNode Lit(Location location, char value) => new(location, value);
-    public static ConcatenationNode Concat(IReadOnlyList<Node> children) => new(children);
-    public static AlterationNode Alter(IReadOnlyList<Node> children) => new(children);
+    public static ConcatenationNode Concat(params Node[] children) => new(children);
+    public static AlterationNode Alter(params Node[] children) => new(children);
     public static DotNode Dot(Location location) => new(location);
     public static StarNode Star(Location location, Node inner) => new(location, inner);
     public static PlusNode Plus(Location location, Node inner) => new(location, inner);

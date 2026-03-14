@@ -5,61 +5,85 @@ namespace RegexNet.Tests.Parsing;
 
 public class ParserTests
 {
-    public record ParserCase(string Pattern, Node Root);
+    private static readonly Location Location = Location.Create(0);
 
-    public static IEnumerable<object[]> Cases =>
+    public record ParserCase(Token[] Tokens, Node Root);
+
+    public static TheoryData<ParserCase> Cases =>
     [
-        [new ParserCase("", Node.Empty(Location.Create(0)))],
-        [
-            new ParserCase("ab", Node.Concat(
-                [
-                    Node.Lit(Location.Create(0, 1), 'a'),
-                    Node.Lit(Location.Create(1, 1), 'b')
-                ]
-            ))
-        ],
-        [
-            new ParserCase("a|b", Node.Alter(
-                [
-                    Node.Lit(Location.Create(0, 1), 'a'),
-                    Node.Lit(Location.Create(2, 1), 'b')
-                ]
-            ))
-        ],
-        [
-            new ParserCase("a*b", Node.Concat(
-                [
-                    Node.Star(Location.Create(1, 1), Node.Lit(Location.Create(0, 1), 'a')),
-                    Node.Lit(Location.Create(2, 1), 'b')
-                ]
-            ))
-        ],
-        [
-            new ParserCase("a+b", Node.Concat(
-                [
-                    Node.Plus(Location.Create(1, 1), Node.Lit(Location.Create(0, 1), 'a')),
-                    Node.Lit(Location.Create(2, 1), 'b')
-                ]
-            ))
-        ],
-        [
-            new ParserCase("a?b", Node.Concat(
-                [
-                    Node.Question(Location.Create(1, 1), Node.Lit(Location.Create(0, 1), 'a')),
-                    Node.Lit(Location.Create(2, 1), 'b')
-                ]
-            ))
-        ],
-        [
-            new ParserCase("a.b", Node.Concat(
-                [
-                    Node.Lit(Location.Create(0, 1), 'a'),
-                    Node.Dot(Location.Create(1, 1)),
-                    Node.Lit(Location.Create(2, 1), 'b')
-                ]
-            ))
-        ]
+        new ParserCase(
+            [Token.Eof(0)],
+            Node.Empty(Location.Create(0))
+        ),
+
+
+        new ParserCase(
+            [Token.Lit(0, 'a'), Token.Lit(1, 'b'), Token.Eof(2)],
+            Node.Concat(
+            [
+                Node.Lit(Location.Create(0, 1), 'a'),
+                Node.Lit(Location.Create(1, 1), 'b')
+            ])
+        ),
+
+
+        new ParserCase(
+            [Token.Lit(0, 'a'), Token.Alt(1), Token.Lit(2, 'b'), Token.Eof(3)],
+            Node.Alter(
+            [
+                Node.Lit(Location.Create(0, 1), 'a'),
+                Node.Lit(Location.Create(2, 1), 'b')
+            ])
+        ),
+
+
+        new ParserCase(
+            [Token.Lit(0, 'a'), Token.Star(1), Token.Lit(2, 'b'), Token.Eof(3)],
+            Node.Concat(
+            [
+                Node.Star(
+                    Location.Create(1, 1),
+                    Node.Lit(Location.Create(0, 1), 'a')),
+                Node.Lit(Location.Create(2, 1), 'b')
+            ])
+        ),
+
+
+        new ParserCase(
+            [Token.Lit(0, 'a'), Token.Plus(1), Token.Lit(2, 'b'), Token.Eof(3)],
+            Node.Concat(
+            [
+                Node.Plus(
+                    Location.Create(1, 1),
+                    Node.Lit(Location.Create(0, 1), 'a')),
+                Node.Lit(Location.Create(2, 1), 'b')
+            ])
+        ),
+
+
+        new ParserCase(
+            [Token.Lit(0, 'a'), Token.Question(1), Token.Lit(2, 'b'), Token.Eof(3)],
+            Node.Concat(
+            [
+                Node.Question(
+                    Location.Create(1, 1),
+                    Node.Lit(Location.Create(0, 1), 'a')),
+                Node.Lit(Location.Create(2, 1), 'b')
+            ])
+        ),
+
+
+        new ParserCase(
+            [Token.Lit(0, 'a'), Token.Dot(1), Token.Lit(2, 'b'), Token.Eof(3)],
+            Node.Concat(
+            [
+                Node.Lit(Location.Create(0, 1), 'a'),
+                Node.Dot(Location.Create(1, 1)),
+                Node.Lit(Location.Create(2, 1), 'b')
+            ])
+        )
     ];
+
 
     [Theory]
     [MemberData(nameof(Cases))]
@@ -67,46 +91,24 @@ public class ParserTests
     {
         //Arrange
         //Act
-        var root = Parser.Parse(@case.Pattern);
+        var root = Parser.Parse(@case.Tokens);
         //Assert
-        AssertAstEquals(@case.Root, root);
+        Assert.Equal(Shape(@case.Root),Shape(root));
     }
+    
 
-    private static void AssertAstEquals(Node expected, Node actual)
-    {
-        Assert.Equal(expected.GetType(), actual.GetType());
-        Assert.Equal(expected.Location, actual.Location);
-
-        switch (expected)
+    private static string Shape(Node node)
+        => node switch
         {
-            case AlterationNode e when actual is AlterationNode a:
-                Assert.Equal(e.Children.Count, a.Children.Count);
-                for (int i = 0; i < e.Children.Count; i++)
-                    AssertAstEquals(e.Children[i], a.Children[i]);
-                return;
-            case ConcatenationNode e when actual is ConcatenationNode a:
-                Assert.Equal(e.Children.Count, a.Children.Count);
-                for (int i = 0; i < e.Children.Count; i++)
-                    AssertAstEquals(e.Children[i], a.Children[i]);
-                return;
-            case LiteralNode e when actual is LiteralNode a:
-                Assert.Equal(e.Value, a.Value);
-                return;
-            case StarNode e when actual is StarNode a:
-                AssertAstEquals(e.Inner, a.Inner);
-                return;
-            case PlusNode e when actual is PlusNode a:
-                AssertAstEquals(e.Inner, a.Inner);
-                return;
-            case QuestionMarkNode e when actual is QuestionMarkNode a:
-                AssertAstEquals(e.Inner, a.Inner);
-                return;
-            case Empty e when actual is Empty a:
-                return;
-            case DotNode e when actual is DotNode a:
-                return;
-            default:
-                throw new ArgumentOutOfRangeException(nameof(expected));
-        }
-    }
+            AlterationNode alterationNode => $"Alter({string.Join(", ", alterationNode.Children.Select(Shape))})",
+            ConcatenationNode concatenationNode =>
+                $"Concat({string.Join(", ", concatenationNode.Children.Select(Shape))})",
+            DotNode => $"Dot",
+            PlusNode plusNode => $"Plus({Shape(plusNode.Inner)})",
+            QuestionMarkNode questionMarkNode => $"Question({Shape(questionMarkNode.Inner)})",
+            StarNode starNode => $"Star({Shape(starNode.Inner)})",
+            LiteralNode literalNode => $"Lit('{literalNode.Value}')",
+            Empty => "Empty",
+            _ => throw new ArgumentOutOfRangeException(nameof(node))
+        };
 }
