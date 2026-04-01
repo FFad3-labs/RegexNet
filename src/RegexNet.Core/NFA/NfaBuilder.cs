@@ -4,7 +4,7 @@ namespace RegexNet.Core.NFA;
 
 public class NfaBuilder
 {
-    private sealed record BuildResult(State Start, State End);
+    private sealed record NfaFragment(State Start, State End);
 
     private sealed class NfaBuilderContext
     {
@@ -93,7 +93,7 @@ public class NfaBuilder
     }
 
 
-    private BuildResult Build(Node node, NfaBuilderContext ctx)
+    private NfaFragment Build(Node node, NfaBuilderContext ctx)
     {
         return node switch
         {
@@ -108,16 +108,16 @@ public class NfaBuilder
             _ => throw new ArgumentOutOfRangeException(nameof(node))
         };
 
-        BuildResult BuildEmpty()
+        NfaFragment BuildEmpty()
         {
             var start = ctx.NewState();
             var end = ctx.NewState();
             ctx.Epsilon(start, end);
-            return new BuildResult(start, end);
+            return new NfaFragment(start, end);
         }
 
 
-        BuildResult BuildConcatenation(ConcatenationNode concatenationNode)
+        NfaFragment BuildConcatenation(ConcatenationNode concatenationNode)
         {
             var fragments = concatenationNode.Children.Select(n => Build(n, ctx)).ToArray();
 
@@ -127,10 +127,10 @@ public class NfaBuilder
                 ctx.Epsilon(fragments[i - 1].End, fragments[i].Start);
             }
 
-            return new BuildResult(fragments[0].Start, fragments[^1].End);
+            return new NfaFragment(fragments[0].Start, fragments[^1].End);
         }
 
-        BuildResult BuildAlteration(AlterationNode alterationNode)
+        NfaFragment BuildAlteration(AlterationNode alterationNode)
         {
             var start = ctx.NewState();
             var fragments = alterationNode.Children.Select(n => Build(n, ctx)).ToArray();
@@ -142,10 +142,10 @@ public class NfaBuilder
                 ctx.Epsilon(fragment.End, end);
             }
 
-            return new BuildResult(start, end);
+            return new NfaFragment(start, end);
         }
 
-        BuildResult BuildZeroOrMore(StarNode starNode)
+        NfaFragment BuildZeroOrMore(StarNode starNode)
         {
             var inner = Build(starNode.Inner, ctx);
             var start = ctx.NewState();
@@ -156,10 +156,10 @@ public class NfaBuilder
             ctx.Epsilon(inner.End, end);
             ctx.Epsilon(start, end);
 
-            return new BuildResult(start, end);
+            return new NfaFragment(start, end);
         }
 
-        BuildResult BuildMinimumOne(PlusNode plusNode)
+        NfaFragment BuildMinimumOne(PlusNode plusNode)
         {
             var inner = Build(plusNode.Inner, ctx);
             var start = ctx.NewState();
@@ -169,10 +169,10 @@ public class NfaBuilder
             ctx.Epsilon(inner.End, inner.Start);
             ctx.Epsilon(inner.End, end);
 
-            return new BuildResult(start, end);
+            return new NfaFragment(start, end);
         }
 
-        BuildResult BuildZeroOrOne(QuestionMarkNode questionMarkNode)
+        NfaFragment BuildZeroOrOne(QuestionMarkNode questionMarkNode)
         {
             var inner = Build(questionMarkNode.Inner, ctx);
             var start = ctx.NewState();
@@ -182,23 +182,23 @@ public class NfaBuilder
             ctx.Epsilon(inner.End, end);
             ctx.Epsilon(start, end);
 
-            return new BuildResult(start, end);
+            return new NfaFragment(start, end);
         }
 
-        BuildResult BuildAnySymbol()
+        NfaFragment BuildAnySymbol()
         {
             var start = ctx.NewState();
             var end = ctx.NewState();
             ctx.Any(start, end);
-            return new BuildResult(start, end);
+            return new NfaFragment(start, end);
         }
 
-        BuildResult BuildLiteral(LiteralNode literalNode)
+        NfaFragment BuildLiteral(LiteralNode literalNode)
         {
             var start = ctx.NewState();
             var end = ctx.NewState();
             ctx.Character(start, end, literalNode.Value);
-            return new BuildResult(start, end);
+            return new NfaFragment(start, end);
         }
     }
 }
