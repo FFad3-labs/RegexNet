@@ -11,10 +11,10 @@ public class NfaBuilder
         private readonly StateFactory _stateFactory;
         private readonly TransitionFactory _transitionFactory;
 
-        private HashSet<State> _states = new();
-        private HashSet<Transition> _transitions = new();
-        private Dictionary<State, List<Transition>> _outgoing = new();
-        private Dictionary<State, List<Transition>> _incoming = new();
+        private readonly HashSet<State> _states = new();
+        private readonly HashSet<Transition> _transitions = new();
+        private readonly Dictionary<State, List<Transition>> _outgoing = new();
+        private readonly Dictionary<State, List<Transition>> _incoming = new();
 
         public NfaBuilderContext(StateFactory stateFactory, TransitionFactory transitionFactory)
         {
@@ -26,6 +26,8 @@ public class NfaBuilder
         {
             var state = _stateFactory.Next();
             _states.Add(state);
+            _outgoing[state] = [];
+            _incoming[state] = [];
             return state;
         }
 
@@ -37,8 +39,8 @@ public class NfaBuilder
             return new Nfa(
                 start,
                 end,
-                _states.ToArray(),
-                _transitions.ToArray(),
+                _states,
+                _transitions,
                 _outgoing.ToDictionary(kvp => kvp.Key, kvp => (IReadOnlyList<Transition>)kvp.Value.AsReadOnly()),
                 _incoming.ToDictionary(kvp => kvp.Key, kvp => (IReadOnlyList<Transition>)kvp.Value.AsReadOnly())
             );
@@ -119,11 +121,12 @@ public class NfaBuilder
 
         NfaFragment BuildConcatenation(ConcatenationNode concatenationNode)
         {
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(concatenationNode.Children.Count, 0);
+
             var fragments = concatenationNode.Children.Select(n => Build(n, ctx)).ToArray();
 
-            for (int i = 0; i < fragments.Length; i++)
+            for (int i = 1; i < fragments.Length; i++)
             {
-                if (i == 0) continue;
                 ctx.Epsilon(fragments[i - 1].End, fragments[i].Start);
             }
 
@@ -147,8 +150,8 @@ public class NfaBuilder
 
         NfaFragment BuildZeroOrMore(StarNode starNode)
         {
-            var inner = Build(starNode.Inner, ctx);
             var start = ctx.NewState();
+            var inner = Build(starNode.Inner, ctx);
             var end = ctx.NewState();
 
             ctx.Epsilon(start, inner.Start);
@@ -161,8 +164,8 @@ public class NfaBuilder
 
         NfaFragment BuildMinimumOne(PlusNode plusNode)
         {
-            var inner = Build(plusNode.Inner, ctx);
             var start = ctx.NewState();
+            var inner = Build(plusNode.Inner, ctx);
             var end = ctx.NewState();
 
             ctx.Epsilon(start, inner.Start);
@@ -174,8 +177,8 @@ public class NfaBuilder
 
         NfaFragment BuildZeroOrOne(QuestionMarkNode questionMarkNode)
         {
-            var inner = Build(questionMarkNode.Inner, ctx);
             var start = ctx.NewState();
+            var inner = Build(questionMarkNode.Inner, ctx);
             var end = ctx.NewState();
 
             ctx.Epsilon(start, inner.Start);

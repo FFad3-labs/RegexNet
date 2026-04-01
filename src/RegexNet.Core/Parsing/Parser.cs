@@ -28,7 +28,7 @@ public class Parser
     public Node Parse()
     {
         var root = Current().Type == TokenType.EndOfFile
-            ? new Empty(Current().Location)
+            ? Node.Empty(Current().Location)
             : ParseAlteration();
 
         Consume(TokenType.EndOfFile);
@@ -68,8 +68,6 @@ public class Parser
 
     private Node ParsePrimary()
     {
-        var t = Current().Type;
-        Console.WriteLine(t);
         Node node = Current().Type switch
         {
             TokenType.Literal => ParseLiteral(),

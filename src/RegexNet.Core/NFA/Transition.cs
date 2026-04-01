@@ -7,6 +7,3 @@ public sealed record EpsilonTransition(State From, State To) : Transition(From, 
 public sealed record CharacterTransition(State From, State To, char Symbol) : Transition(From, To);
 
 public sealed record AnyCharacterTransition(State From, State To) : Transition(From, To);
-
-public sealed record CharacterSetTransition(State From, State To, IReadOnlyCollection<char> Symbols)
-    : Transition(From, To);

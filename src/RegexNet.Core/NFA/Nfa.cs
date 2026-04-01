@@ -5,15 +5,15 @@ namespace RegexNet.Core.NFA;
 public class Nfa(
     State start,
     State end,
-    IReadOnlyCollection<State> states,
-    IReadOnlyCollection<Transition> transitions,
+    IReadOnlySet<State> states,
+    IReadOnlySet<Transition> transitions,
     IReadOnlyDictionary<State, IReadOnlyList<Transition>> outgoing,
     IReadOnlyDictionary<State, IReadOnlyList<Transition>> incoming)
 {
     public State Start { get; } = start;
     public State End { get; } = end;
-    public IReadOnlyCollection<State> States { get; } = states;
-    public IReadOnlyCollection<Transition> Transitions { get; } = transitions;
+    public IReadOnlySet<State> States { get; } = states;
+    public IReadOnlySet<Transition> Transitions { get; } = transitions;
     public IReadOnlyDictionary<State, IReadOnlyList<Transition>> Outgoing { get; } = outgoing;
     public IReadOnlyDictionary<State, IReadOnlyList<Transition>> Incoming { get; } = incoming;
 
