@@ -107,6 +107,7 @@ public class NfaBuilder
             PlusNode plusNode => BuildMinimumOne(plusNode),
             QuestionMarkNode questionMarkNode => BuildZeroOrOne(questionMarkNode),
             StarNode starNode => BuildZeroOrMore(starNode),
+            GroupNode groupNode => BuildGroup(groupNode),
             _ => throw new ArgumentOutOfRangeException(nameof(node))
         };
 
@@ -202,6 +203,20 @@ public class NfaBuilder
             var end = ctx.NewState();
             ctx.Character(start, end, literalNode.Value);
             return new NfaFragment(start, end);
+        }
+        
+        NfaFragment BuildGroup(GroupNode groupNode)
+        {
+            //TODO: This is to add Capture
+            // var start = ctx.NewState();
+            // var inner = Build(groupNode.Inner, ctx);
+            // var end = ctx.NewState();
+            //
+            // ctx.Epsilon(start, inner.Start);
+            // ctx.Epsilon(inner.End, end);
+            // return new NfaFragment(start, end);
+            return Build(groupNode.Inner, ctx);
+            
         }
     }
 }

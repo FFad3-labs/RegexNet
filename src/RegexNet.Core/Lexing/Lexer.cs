@@ -43,6 +43,8 @@ public class Lexer(string pattern)
             '|' => Token.Alt(start),
             '.' => Token.Dot(start),
             '*' => Token.Star(start),
+            '(' => Token.OpenParen(start),
+            ')' => Token.CloseParen(start),
             _ => Token.Lit(start, c)
         };
 

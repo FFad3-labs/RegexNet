@@ -51,7 +51,8 @@ public class Parser
     private static readonly HashSet<TokenType> ConcatenationBlackList =
     [
         TokenType.EndOfFile,
-        TokenType.Alter
+        TokenType.Alter,
+        TokenType.CloseParen
     ];
 
     private Node ParseConcatenation()
@@ -68,14 +69,26 @@ public class Parser
 
     private Node ParsePrimary()
     {
-        Node node = Current().Type switch
+        var type = Current().Type;
+        Node node = type switch
         {
+            TokenType.OpenParen => ParseGroup(),
             TokenType.Literal => ParseLiteral(),
             TokenType.Dot => ParseDot(),
             _ => throw new ArgumentOutOfRangeException()
         };
 
         return ParseQuantifier(node);
+    }
+
+    private Node ParseGroup()
+    {
+        Console.WriteLine("parse group");
+        var open = Consume(TokenType.OpenParen);
+        var inner = ParseAlteration();
+        var close = Consume(TokenType.CloseParen);
+        var location = Location.FromBounds(open.Location.Start, close.Location.End);
+        return Node.Group(location, inner);
     }
 
     private LiteralNode ParseLiteral()
@@ -108,6 +121,3 @@ public class Parser
     public static Node Parse(IReadOnlyList<Token> tokens)
         => new Parser(tokens).Parse();
 }
-
-//TODO: 
-// Add NFA builder
