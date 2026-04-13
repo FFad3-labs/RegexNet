@@ -9,4 +9,6 @@ public enum TokenType
     QuestionMark = 4,
     Alter = 5,
     Dot = 6,
+    OpenParen = 7,
+    CloseParen = 8,
 }

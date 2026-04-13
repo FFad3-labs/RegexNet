@@ -4,55 +4,90 @@ namespace RegexNet.Core.Matcher;
 
 public class NfaMatcher
 {
-    public void Match(Nfa nfa, string text)
+    public static List<MatchResult> Matches(Nfa nfa, string input)
     {
-        var initialStates = GetClosure([nfa.Start], nfa);
-        for (int i = 0; i <= text.Length; i++)
+        var results = new List<MatchResult>();
+        var pos = 0;
+        while (pos <= input.Length)
         {
-            var states = new HashSet<State>(initialStates);
+            var match = Match(nfa, input, pos);
 
-            if (states.Contains(nfa.End))
-                Console.WriteLine($"Match: {i}-{i}");
-
-            for (int j = i; j < text.Length; j++)
+            if (!match.Success)
             {
-                var nextStates = new HashSet<State>();
-
-                foreach (var state in states)
-                {
-                    foreach (var transition in nfa.Outgoing[state])
-                    {
-                        switch (transition)
-                        {
-                            case AnyCharacterTransition anyCharacterTransition:
-                                nextStates.Add(anyCharacterTransition.To);
-                                break;
-                            case CharacterTransition characterTransition:
-                                if (characterTransition.Symbol == text[j])
-                                    nextStates.Add(characterTransition.To);
-                                break;
-                            case EpsilonTransition epsilonTransition:
-                                break;
-                            default:
-                                throw new ArgumentOutOfRangeException(nameof(transition));
-                        }
-                    }
-                }
-
-                states = GetClosure(nextStates, nfa);
-
-                if (states.Contains(nfa.End))
-                    Console.WriteLine($"Match: {i}-{j + 1} {text[i..(j + 1)]}");
-
-                if (states.Count == 0)
-                    break;
+                pos += 1;
+                continue;
             }
+
+            results.Add(match);
+            pos = match.Start + (match.Length == 0 ? 1 : match.Length);
         }
+
+        return results;
     }
 
-    public HashSet<State> GetClosure(IEnumerable<State> state, Nfa nfa)
+    public static MatchResult Match(Nfa nfa, string input, int startAt = 0)
     {
-        var q = new Queue<State>(state);
+        for (int i = startAt; i <= input.Length; i++)
+        {
+            var result = MatchAt(i, input, nfa);
+            if (result.Success)
+                return result;
+        }
+
+        return MatchResult.NoMatch;
+    }
+
+    private static MatchResult MatchAt(int startAt, string input, Nfa nfa)
+    {
+        var bestEnd = -1;
+        var states = GetEpsilonClosure([nfa.Start], nfa);
+
+        if (IsMatch(states, nfa))
+            bestEnd = startAt;
+
+        for (int i = startAt; i < input.Length; i++)
+        {
+            var symbol = input[i];
+            states = Move(symbol, states, nfa);
+
+            if (states.Count == 0)
+                break;
+
+            states = GetEpsilonClosure(states, nfa);
+
+            if (IsMatch(states, nfa))
+                bestEnd = i + 1;
+
+            if (states.Count == 0)
+                break;
+        }
+
+        if (bestEnd == -1)
+            return MatchResult.NoMatch;
+
+        var length = bestEnd - startAt;
+        return MatchResult.Match(startAt, length, input);
+    }
+
+    private static HashSet<State> Move(char symbol, IEnumerable<State> states, Nfa nfa)
+        => states
+            .SelectMany(s => nfa.Outgoing[s])
+            .Where(t => CanConsume(symbol, t))
+            .Select(t => t.To)
+            .ToHashSet();
+
+    private static bool CanConsume(char symbol, Transition transition)
+        => transition switch
+        {
+            AnyCharacterTransition => true,
+            CharacterTransition characterTransition => characterTransition.Symbol == symbol,
+            EpsilonTransition => false,
+            _ => throw new ArgumentOutOfRangeException(nameof(transition))
+        };
+
+    private static HashSet<State> GetEpsilonClosure(IEnumerable<State> initialStates, Nfa nfa)
+    {
+        var q = new Queue<State>(initialStates);
         var states = new HashSet<State>();
 
         while (q.Count > 0)
@@ -61,15 +96,18 @@ public class NfaMatcher
 
             if (!states.Add(current)) continue;
 
-            var transitions = nfa.Outgoing[current];
-
-            foreach (var transition in transitions)
+            foreach (var target in GetEpsilonTargets(current, nfa))
             {
-                if (transition is EpsilonTransition ep)
-                    q.Enqueue(ep.To);
+                q.Enqueue(target);
             }
         }
 
         return states;
     }
+
+    private static IEnumerable<State> GetEpsilonTargets(State state, Nfa nfa)
+        => nfa.Outgoing[state].OfType<EpsilonTransition>().Select(t => t.To);
+
+    private static bool IsMatch(IReadOnlySet<State> states, Nfa nfa)
+        => states.Contains(nfa.End);
 }

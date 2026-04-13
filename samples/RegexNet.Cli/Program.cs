@@ -1,16 +1,12 @@
 ﻿// See https://aka.ms/new-console-template for more information
 
-using RegexNet.Core.Lexing;
-using RegexNet.Core.Matcher;
-using RegexNet.Core.NFA;
-using RegexNet.Core.Parsing;
+using RegexNet.Core;
 
 Console.WriteLine("Hello, World!");
 
-
-var tokens = Lexer.Tokenize("a*");
-var root = Parser.Parse(tokens);
-var nfa = Nfa.Build(root);
-var matcher = new NfaMatcher();
-matcher.Match(nfa,"bbb");
-
+var regex = RegexEngine.Compile("(a|b)");
+var matches = regex.Matches("aaacbbb");
+foreach (var match in matches)
+{
+    Console.WriteLine($"{match.Start}\t{match.Length}\t{match.Value}");
+}
