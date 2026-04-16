@@ -2,15 +2,26 @@
 
 namespace RegexNet.Core.Matcher;
 
+public sealed class MatchOptions
+{
+    public static MatchOptions Default { get; } = new();
+
+    public SelectionStrategy SelectionStrategy { get; init; } = SelectionStrategy.Greedy;
+    public OverlapStrategy OverlapStrategy { get; init; } = OverlapStrategy.Disallow;
+}
+
 public class NfaMatcher
 {
-    public static List<MatchResult> Matches(Nfa nfa, string input)
+    public static List<MatchResult> FindAllMatches(Nfa nfa, string input,
+        MatchOptions? options = null)
     {
+        options ??= MatchOptions.Default;
+        var getNextSearchPosition  = GetNextSearchPositionAlgorithm(options.OverlapStrategy);
         var results = new List<MatchResult>();
         var pos = 0;
         while (pos <= input.Length)
         {
-            var match = Match(nfa, input, pos);
+            var match = FindFirstMatch(nfa, input, pos, options);
 
             if (!match.Success)
             {
@@ -19,17 +30,40 @@ public class NfaMatcher
             }
 
             results.Add(match);
-            pos = match.Start + (match.Length == 0 ? 1 : match.Length);
+            pos = getNextSearchPosition (match);
         }
 
         return results;
     }
 
-    public static MatchResult Match(Nfa nfa, string input, int startAt = 0)
+    private static Func<MatchResult, int> GetNextSearchPositionAlgorithm(OverlapStrategy strategy)
+        => strategy switch
+        {
+            OverlapStrategy.Disallow => GetNextPositionWithoutOverlap,
+            OverlapStrategy.Allow => GetNextPositionWithOverlap,
+            _ => throw new ArgumentOutOfRangeException(nameof(strategy), strategy, null)
+        };
+
+    private static int GetNextPositionWithoutOverlap(MatchResult m)
     {
+        return m.Start + (m.Length == 0 ? 1 : m.Length);
+    }
+
+    private static int GetNextPositionWithOverlap(MatchResult m)
+    {
+        return m.Start + 1;
+    }
+
+
+    public static MatchResult FindFirstMatch(Nfa nfa, string input, int startAt = 0,
+        MatchOptions? options = null)
+    {
+        options ??= MatchOptions.Default;
+        var selectEnd = GetSelectionAlgorithm(options.SelectionStrategy);
+
         for (int i = startAt; i <= input.Length; i++)
         {
-            var result = MatchAt(i, input, nfa);
+            var result = MatchFromPosition(i, input, nfa, selectEnd);
             if (result.Success)
                 return result;
         }
@@ -37,13 +71,43 @@ public class NfaMatcher
         return MatchResult.NoMatch;
     }
 
-    private static MatchResult MatchAt(int startAt, string input, Nfa nfa)
+    private static Func<IReadOnlyList<int>, int> GetSelectionAlgorithm(SelectionStrategy strategy)
+        => strategy switch
+        {
+            SelectionStrategy.Lazy => SelectShortestMatchEnd,
+            SelectionStrategy.Greedy => SelectLongestMatchEnd,
+            _ => throw new ArgumentOutOfRangeException(nameof(strategy), strategy, null)
+        };
+
+    private static int SelectLongestMatchEnd(IReadOnlyList<int> e)
     {
-        var bestEnd = -1;
+        return e[^1];
+    }
+
+    private static int SelectShortestMatchEnd(IReadOnlyList<int> e)
+    {
+        return e[0];
+    }
+
+
+    private static MatchResult MatchFromPosition(int startAt, string input, Nfa nfa,
+        Func<IReadOnlyList<int>, int> selectEnd)
+    {
+        var endPositions = GetMatchEndPositions(startAt, input, nfa).ToList();
+
+        if (endPositions.Count == 0)
+            return MatchResult.NoMatch;
+
+        var bestEnd = selectEnd(endPositions);
+        return MatchResult.Match(startAt, bestEnd - startAt, input);
+    }
+
+    private static IEnumerable<int> GetMatchEndPositions(int startAt, string input, Nfa nfa)
+    {
         var states = GetEpsilonClosure([nfa.Start], nfa);
 
         if (IsMatch(states, nfa))
-            bestEnd = startAt;
+            yield return startAt;
 
         for (int i = startAt; i < input.Length; i++)
         {
@@ -56,25 +120,28 @@ public class NfaMatcher
             states = GetEpsilonClosure(states, nfa);
 
             if (IsMatch(states, nfa))
-                bestEnd = i + 1;
-
-            if (states.Count == 0)
-                break;
+                yield return i + 1;
         }
-
-        if (bestEnd == -1)
-            return MatchResult.NoMatch;
-
-        var length = bestEnd - startAt;
-        return MatchResult.Match(startAt, length, input);
     }
 
+
     private static HashSet<State> Move(char symbol, IEnumerable<State> states, Nfa nfa)
-        => states
-            .SelectMany(s => nfa.Outgoing[s])
-            .Where(t => CanConsume(symbol, t))
-            .Select(t => t.To)
-            .ToHashSet();
+    {
+        var nextStates = new HashSet<State>();
+
+        foreach (var state in states)
+        {
+            foreach (var transition in nfa.GetOutgoingTransitions(state))
+            {
+                if (!CanConsume(symbol, transition))
+                    continue;
+
+                nextStates.Add(transition.To);
+            }
+        }
+
+        return nextStates;
+    }
 
     private static bool CanConsume(char symbol, Transition transition)
         => transition switch
@@ -96,17 +163,15 @@ public class NfaMatcher
 
             if (!states.Add(current)) continue;
 
-            foreach (var target in GetEpsilonTargets(current, nfa))
+            var epsilonTransitions = nfa.GetOutgoingTransitions(current).OfType<EpsilonTransition>();
+            foreach (var transition in epsilonTransitions)
             {
-                q.Enqueue(target);
+                q.Enqueue(transition.To);
             }
         }
 
         return states;
     }
-
-    private static IEnumerable<State> GetEpsilonTargets(State state, Nfa nfa)
-        => nfa.Outgoing[state].OfType<EpsilonTransition>().Select(t => t.To);
 
     private static bool IsMatch(IReadOnlySet<State> states, Nfa nfa)
         => states.Contains(nfa.End);

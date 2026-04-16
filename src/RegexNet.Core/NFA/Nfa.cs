@@ -7,21 +7,24 @@ public class Nfa(
     State end,
     IReadOnlySet<State> states,
     IReadOnlySet<Transition> transitions,
-    IReadOnlyDictionary<State, IReadOnlyList<Transition>> outgoing,
-    IReadOnlyDictionary<State, IReadOnlyList<Transition>> incoming)
+    Dictionary<State, IReadOnlyList<Transition>> outgoing,
+    Dictionary<State, IReadOnlyList<Transition>> incoming)
 {
     public State Start { get; } = start;
     public State End { get; } = end;
     public IReadOnlySet<State> States { get; } = states;
     public IReadOnlySet<Transition> Transitions { get; } = transitions;
-    public IReadOnlyDictionary<State, IReadOnlyList<Transition>> Outgoing { get; } = outgoing;
-    public IReadOnlyDictionary<State, IReadOnlyList<Transition>> Incoming { get; } = incoming;
+    private readonly Dictionary<State, IReadOnlyList<Transition>> _outgoing = outgoing;
+    private readonly Dictionary<State, IReadOnlyList<Transition>> _incoming = incoming;
+
+    public IEnumerable<Transition> GetOutgoingTransitions(State state) => _outgoing[state];
+    public IEnumerable<Transition> GetIncomingTransitions(State state) => _incoming[state];
 
     public static Nfa Build(Node node)
     {
         var stateFactory = new StateFactory();
         var transitionFactory = new TransitionFactory();
-        var builder = new NfaBuilder(stateFactory, transitionFactory);
+        var builder = new ThompsonNfaBuilder(stateFactory, transitionFactory);
         return builder.Build(node);
     }
 }

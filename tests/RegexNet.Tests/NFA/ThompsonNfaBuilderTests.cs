@@ -4,7 +4,7 @@ using RegexNet.Core.Parsing;
 
 namespace RegexNet.Tests.NFA;
 
-public class NfaBuilderTests
+public class ThompsonNfaBuilderTests
 {
     [Fact]
     public void BuildEmpty_ShouldCreateSingleEpsilonTransition()

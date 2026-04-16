@@ -18,8 +18,8 @@ public class CompiledRegex
         => Match(input).Success;
 
     public MatchResult Match(string input)
-        => NfaMatcher.Match(_nfa, input);
+        => NfaMatcher.FindFirstMatch(_nfa, input);
 
     public IReadOnlyList<MatchResult> Matches(string input)
-        => NfaMatcher.Matches(_nfa, input);
+        => NfaMatcher.FindAllMatches(_nfa, input);
 }
