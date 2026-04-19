@@ -6,7 +6,7 @@ public class Parser
 {
     private readonly IReadOnlyList<Token> _tokens;
     private int _pos;
-
+    private int _groupId;
     private Token Current() => _tokens[_pos];
 
     private Token Consume(TokenType type)
@@ -83,12 +83,11 @@ public class Parser
 
     private Node ParseGroup()
     {
-        Console.WriteLine("parse group");
         var open = Consume(TokenType.OpenParen);
         var inner = ParseAlteration();
         var close = Consume(TokenType.CloseParen);
         var location = Location.FromBounds(open.Location.Start, close.Location.End);
-        return Node.Group(location, inner);
+        return Node.Group(_groupId++, location, inner);
     }
 
     private LiteralNode ParseLiteral()

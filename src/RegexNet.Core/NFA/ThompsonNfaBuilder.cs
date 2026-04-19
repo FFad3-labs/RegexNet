@@ -9,17 +9,15 @@ public class ThompsonNfaBuilder
     private sealed class NfaBuilderContext
     {
         private readonly StateFactory _stateFactory;
-        private readonly TransitionFactory _transitionFactory;
 
         private readonly HashSet<State> _states = new();
         private readonly HashSet<Transition> _transitions = new();
         private readonly Dictionary<State, List<Transition>> _outgoing = new();
         private readonly Dictionary<State, List<Transition>> _incoming = new();
 
-        public NfaBuilderContext(StateFactory stateFactory, TransitionFactory transitionFactory)
+        public NfaBuilderContext(StateFactory stateFactory)
         {
             _stateFactory = stateFactory;
-            _transitionFactory = transitionFactory;
         }
 
         public State NewState()
@@ -47,13 +45,19 @@ public class ThompsonNfaBuilder
         }
 
         public void Epsilon(State from, State to)
-            => AddTransition(_transitionFactory.Epsilon(from, to));
+            => AddTransition(Transition.Epsilon(from, to));
 
         public void Any(State from, State to)
-            => AddTransition(_transitionFactory.Any(from, to));
+            => AddTransition(Transition.Any(from, to));
 
         public void Character(State from, State to, char value)
-            => AddTransition(_transitionFactory.Character(from, to, value));
+            => AddTransition(Transition.Character(from, to, value));
+
+        public void EnterGroup(int id, State from, State to)
+            => AddTransition(Transition.EnterGroup(id, from, to));
+
+        public void ExitGroup(int id, State from, State to)
+            => AddTransition(Transition.ExitGroup(id, from, to));
 
         private void AddTransition(Transition transition)
         {
@@ -78,18 +82,16 @@ public class ThompsonNfaBuilder
     }
 
     private readonly StateFactory _stateFactory;
-    private readonly TransitionFactory _transitionFactory;
 
-    public ThompsonNfaBuilder(StateFactory stateFactory, TransitionFactory transitionFactory)
+    public ThompsonNfaBuilder(StateFactory stateFactory)
     {
         _stateFactory = stateFactory;
-        _transitionFactory = transitionFactory;
     }
 
 
     public Nfa Build(Node node)
     {
-        var ctx = new NfaBuilderContext(_stateFactory, _transitionFactory);
+        var ctx = new NfaBuilderContext(_stateFactory);
         var result = BuildFragment(node, ctx);
         return ctx.ToNfa(result.Start, result.End);
     }
@@ -204,19 +206,17 @@ public class ThompsonNfaBuilder
             ctx.Character(start, end, literalNode.Value);
             return new NfaFragment(start, end);
         }
-        
+
         NfaFragment BuildGroup(GroupNode groupNode)
         {
-            //TODO: This is to add Capture
-            // var start = ctx.NewState();
-            // var inner = Build(groupNode.Inner, ctx);
-            // var end = ctx.NewState();
-            //
-            // ctx.Epsilon(start, inner.Start);
-            // ctx.Epsilon(inner.End, end);
-            // return new NfaFragment(start, end);
-            return BuildFragment(groupNode.Inner, ctx);
-            
+            var id = groupNode.Id;
+            var start = ctx.NewState();
+            var inner = BuildFragment(groupNode.Inner, ctx);
+            var end = ctx.NewState();
+
+            ctx.EnterGroup(id, start, inner.Start);
+            ctx.ExitGroup(id, inner.End, end);
+            return new NfaFragment(start, end);
         }
     }
 }

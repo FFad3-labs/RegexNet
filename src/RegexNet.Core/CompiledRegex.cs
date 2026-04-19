@@ -22,4 +22,10 @@ public class CompiledRegex
 
     public IReadOnlyList<MatchResult> Matches(string input)
         => NfaMatcher.FindAllMatches(_nfa, input);
+    
+    public MatchResult Match(string input, MatchOptions? options)
+        => NfaMatcher.FindFirstMatch(_nfa, input, 0, options);
+
+    public IReadOnlyList<MatchResult> Matches(string input, MatchOptions? options)
+        => NfaMatcher.FindAllMatches(_nfa, input, options);
 }

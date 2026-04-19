@@ -1,23 +1,43 @@
-﻿namespace RegexNet.Core.Matcher;
+﻿using System.Collections.ObjectModel;
+
+namespace RegexNet.Core.Matcher;
 
 public sealed record MatchResult
 {
     private readonly string _input;
     public bool Success { get; }
     public int Start { get; }
-    public int Length { get; }
-    public string Value => _input.Substring(Start, Length);
+    public int End { get; }
+    public int Length => End - Start;
 
-    public static readonly MatchResult NoMatch = new(false, -1, 0, "");
+    public IReadOnlyDictionary<int, IReadOnlyList<Capture>> Captures { get; }
+    public string Value => Success ? _input.Substring(Start, Length) : string.Empty;
 
-    public static MatchResult Match(int start, int length, string input)
-        => new(true, start, length, input);
+    private static readonly IReadOnlyDictionary<int, IReadOnlyList<Capture>> EmptyCaptures =
+        new ReadOnlyDictionary<int, IReadOnlyList<Capture>>(
+            new Dictionary<int, IReadOnlyList<Capture>>()
+        );
 
-    private MatchResult(bool success, int start, int length, string input)
+    public static readonly MatchResult NoMatch = new(false, -1, -1, "", EmptyCaptures);
+
+
+    public static MatchResult From(MatchCandidate candidate, string input)
+        => new MatchResult
+        (
+            true,
+            candidate.Start,
+            candidate.End,
+            input,
+            candidate.Captures.ToSnapshot()
+        );
+
+    private MatchResult(bool success, int start, int end, string input,
+        IReadOnlyDictionary<int, IReadOnlyList<Capture>> captures)
     {
         Success = success;
         Start = start;
-        Length = length;
+        End = end;
         _input = input;
+        Captures = captures;
     }
 }

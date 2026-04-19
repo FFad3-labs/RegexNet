@@ -2,21 +2,13 @@
 
 namespace RegexNet.Core.Matcher;
 
-public sealed class MatchOptions
-{
-    public static MatchOptions Default { get; } = new();
-
-    public SelectionStrategy SelectionStrategy { get; init; } = SelectionStrategy.Greedy;
-    public OverlapStrategy OverlapStrategy { get; init; } = OverlapStrategy.Disallow;
-}
-
 public class NfaMatcher
 {
     public static List<MatchResult> FindAllMatches(Nfa nfa, string input,
         MatchOptions? options = null)
     {
         options ??= MatchOptions.Default;
-        var getNextSearchPosition  = GetNextSearchPositionAlgorithm(options.OverlapStrategy);
+        var nextPositionSelector = GetNextPositionSelector(options.OverlapStrategy);
         var results = new List<MatchResult>();
         var pos = 0;
         while (pos <= input.Length)
@@ -30,13 +22,13 @@ public class NfaMatcher
             }
 
             results.Add(match);
-            pos = getNextSearchPosition (match);
+            pos = nextPositionSelector(match);
         }
 
         return results;
     }
 
-    private static Func<MatchResult, int> GetNextSearchPositionAlgorithm(OverlapStrategy strategy)
+    private static Func<MatchResult, int> GetNextPositionSelector(OverlapStrategy strategy)
         => strategy switch
         {
             OverlapStrategy.Disallow => GetNextPositionWithoutOverlap,
@@ -59,7 +51,7 @@ public class NfaMatcher
         MatchOptions? options = null)
     {
         options ??= MatchOptions.Default;
-        var selectEnd = GetSelectionAlgorithm(options.SelectionStrategy);
+        var selectEnd = GetCandidateSelector(options.SelectionStrategy);
 
         for (int i = startAt; i <= input.Length; i++)
         {
@@ -71,108 +63,171 @@ public class NfaMatcher
         return MatchResult.NoMatch;
     }
 
-    private static Func<IReadOnlyList<int>, int> GetSelectionAlgorithm(SelectionStrategy strategy)
+    private static Func<IReadOnlyList<MatchCandidate>, MatchCandidate> GetCandidateSelector(
+        SelectionStrategy strategy)
         => strategy switch
         {
-            SelectionStrategy.Lazy => SelectShortestMatchEnd,
-            SelectionStrategy.Greedy => SelectLongestMatchEnd,
+            SelectionStrategy.Lazy => SelectShortestCandidate,
+            SelectionStrategy.Greedy => SelectLongestCandidate,
             _ => throw new ArgumentOutOfRangeException(nameof(strategy), strategy, null)
         };
 
-    private static int SelectLongestMatchEnd(IReadOnlyList<int> e)
+    private static MatchCandidate SelectLongestCandidate(IReadOnlyList<MatchCandidate> e)
     {
         return e[^1];
     }
 
-    private static int SelectShortestMatchEnd(IReadOnlyList<int> e)
+    private static MatchCandidate SelectShortestCandidate(IReadOnlyList<MatchCandidate> e)
     {
         return e[0];
     }
 
 
     private static MatchResult MatchFromPosition(int startAt, string input, Nfa nfa,
-        Func<IReadOnlyList<int>, int> selectEnd)
+        Func<IReadOnlyList<MatchCandidate>, MatchCandidate> candidateSelector)
     {
-        var endPositions = GetMatchEndPositions(startAt, input, nfa).ToList();
+        var ctx = new PathContext(startAt, nfa.Start);
+        var candidates = FindCandidatesFrom(ctx, input, nfa).ToList();
 
-        if (endPositions.Count == 0)
+        if (candidates.Count == 0)
             return MatchResult.NoMatch;
 
-        var bestEnd = selectEnd(endPositions);
-        return MatchResult.Match(startAt, bestEnd - startAt, input);
+        var bestCandidate = candidateSelector(candidates);
+        return MatchResult.From(bestCandidate, input);
     }
 
-    private static IEnumerable<int> GetMatchEndPositions(int startAt, string input, Nfa nfa)
+    private static IEnumerable<MatchCandidate> FindCandidatesFrom(PathContext startContext, string input, Nfa nfa)
     {
-        var states = GetEpsilonClosure([nfa.Start], nfa);
-
-        if (IsMatch(states, nfa))
-            yield return startAt;
-
-        for (int i = startAt; i < input.Length; i++)
+        IReadOnlyList<PathContext> contexts = [startContext];
+        while (contexts.Count > 0)
         {
-            var symbol = input[i];
-            states = Move(symbol, states, nfa);
+            contexts = ExpandEpsilonClosure(contexts, nfa);
 
-            if (states.Count == 0)
-                break;
+            foreach (var matchCandidate in GetMatches(contexts, nfa))
+                yield return matchCandidate;
 
-            states = GetEpsilonClosure(states, nfa);
-
-            if (IsMatch(states, nfa))
-                yield return i + 1;
+            contexts = MoveAll(contexts, input, nfa);
         }
     }
 
-
-    private static HashSet<State> Move(char symbol, IEnumerable<State> states, Nfa nfa)
+    private static IReadOnlyList<PathContext> MoveAll(IEnumerable<PathContext> contexts, string input, Nfa nfa)
     {
-        var nextStates = new HashSet<State>();
-
-        foreach (var state in states)
+        var visited = new HashSet<PathContextKey>();
+        var result = new List<PathContext>();
+        foreach (var ctx in contexts)
         {
-            foreach (var transition in nfa.GetOutgoingTransitions(state))
-            {
-                if (!CanConsume(symbol, transition))
-                    continue;
+            if ((uint)ctx.End >= (uint)input.Length)
+                continue;
 
-                nextStates.Add(transition.To);
-            }
+            var symbol = input[ctx.End];
+
+            result.AddRange(Move(symbol, ctx, nfa).Where(nextCtx => visited.Add(nextCtx.Key)));
         }
 
-        return nextStates;
+        return result;
     }
 
-    private static bool CanConsume(char symbol, Transition transition)
+
+    private static IEnumerable<PathContext> Move(char symbol, PathContext ctx, Nfa nfa)
+    {
+        var transitions = nfa.GetOutgoingTransitions(ctx.CurrentState);
+
+        foreach (var transition in transitions)
+        {
+            if (!CanConsume(transition))
+                continue;
+
+            var next = FollowTransition(ctx, transition, symbol);
+
+            if (next is not null)
+                yield return next;
+        }
+    }
+
+    private static bool CanConsume(Transition transition)
         => transition switch
         {
             AnyCharacterTransition => true,
-            CharacterTransition characterTransition => characterTransition.Symbol == symbol,
+            CharacterTransition => true,
             EpsilonTransition => false,
             _ => throw new ArgumentOutOfRangeException(nameof(transition))
         };
 
-    private static HashSet<State> GetEpsilonClosure(IEnumerable<State> initialStates, Nfa nfa)
+    private static IReadOnlyList<PathContext> ExpandEpsilonClosure(IEnumerable<PathContext> contexts,
+        Nfa nfa)
     {
-        var q = new Queue<State>(initialStates);
-        var states = new HashSet<State>();
+        var q = new Queue<PathContext>(contexts);
+        var visited = new HashSet<PathContextKey>();
+        var closure = new List<PathContext>();
 
         while (q.Count > 0)
         {
-            var current = q.Dequeue();
+            var ctx = q.Dequeue();
 
-            if (!states.Add(current)) continue;
+            if (!visited.Add(ctx.Key)) continue;
 
-            var epsilonTransitions = nfa.GetOutgoingTransitions(current).OfType<EpsilonTransition>();
-            foreach (var transition in epsilonTransitions)
-            {
-                q.Enqueue(transition.To);
-            }
+            closure.Add(ctx);
+
+            foreach (var next in ExpandEpsilonTransitions(ctx, nfa))
+                q.Enqueue(next);
         }
 
-        return states;
+        return closure;
     }
 
-    private static bool IsMatch(IReadOnlySet<State> states, Nfa nfa)
-        => states.Contains(nfa.End);
+    private static IEnumerable<PathContext> ExpandEpsilonTransitions(PathContext ctx, Nfa nfa)
+    {
+        foreach (var transition in GetEpsilonTransitions(nfa, ctx))
+        {
+            var next = FollowTransition(ctx, transition);
+
+            if (next is not null)
+                yield return next;
+        }
+    }
+
+    private static PathContext? FollowTransition(PathContext ctx, Transition transition,
+        char? symbol = null)
+    {
+        var clone = ctx.Clone();
+        switch (transition)
+        {
+            case CharacterTransition characterTransition:
+                if (symbol is null) return null;
+                if (characterTransition.Symbol != symbol) return null;
+                clone.Consume(symbol.Value);
+                break;
+            case EnterGroupTransition enterGroupTransition:
+                clone.EnterGroup(enterGroupTransition.Id);
+                break;
+            case ExitGroupTransition exitGroupTransition:
+                clone.ExitGroup(exitGroupTransition.Id);
+                break;
+            case AnyCharacterTransition:
+                if (symbol is null) return null;
+                clone.Consume(symbol.Value);
+                break;
+            case EpsilonTransition:
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(transition));
+        }
+
+        clone.TransitionTo(transition.To);
+        return clone;
+    }
+
+    private static IEnumerable<EpsilonTransition> GetEpsilonTransitions(Nfa nfa, PathContext ctx)
+        => nfa.GetOutgoingTransitions(ctx.CurrentState)
+            .OfType<EpsilonTransition>();
+
+    private static IEnumerable<MatchCandidate> GetMatches(IEnumerable<PathContext> contexts, Nfa nfa)
+        => contexts.Where(ctx => nfa.IsAcceptingState(ctx.CurrentState))
+            .Select(ctx =>
+                new MatchCandidate(
+                    ctx.Start,
+                    ctx.End,
+                    ctx.Captures.Clone()
+                )
+            );
 }

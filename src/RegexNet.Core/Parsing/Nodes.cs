@@ -12,7 +12,7 @@ public abstract record Node(Location Location)
     public static StarNode Star(Location location, Node inner) => new(location, inner);
     public static PlusNode Plus(Location location, Node inner) => new(location, inner);
     public static QuestionMarkNode Question(Location location, Node inner) => new(location, inner);
-    public static GroupNode Group(Location location, Node inner) => new(location, inner);
+    public static GroupNode Group(int id, Location location, Node inner) => new(id, location, inner);
 };
 
 public record Empty(Location Location) : Node(Location);
@@ -31,4 +31,4 @@ public record PlusNode(Location Location, Node Inner) : Node(Location);
 
 public record QuestionMarkNode(Location Location, Node Inner) : Node(Location);
 
-public record GroupNode(Location Location, Node Inner) : Node(Location);
+public record GroupNode(int Id, Location Location, Node Inner) : Node(Location);

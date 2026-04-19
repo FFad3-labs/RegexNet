@@ -23,8 +23,10 @@ public class Nfa(
     public static Nfa Build(Node node)
     {
         var stateFactory = new StateFactory();
-        var transitionFactory = new TransitionFactory();
-        var builder = new ThompsonNfaBuilder(stateFactory, transitionFactory);
+        var builder = new ThompsonNfaBuilder(stateFactory);
         return builder.Build(node);
     }
+
+
+    public bool IsAcceptingState(State state) => state == End;
 }
